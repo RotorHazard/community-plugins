@@ -62,7 +62,8 @@
     "LouisHitchcock/fpvgate-rh-plugin",
     "PSi86/RaceLink_RH_Plugin",
     "RaceFPV/starforge-plugin",
-    "RotorHazard/LapRF-Interface"
+    "RotorHazard/LapRF-Interface",
+    "Scordo/RotorHazard-RaceGow-Essentials-Plugin"
   ],
   "Other": [
     "bob9/rotorhazard-webapp",
