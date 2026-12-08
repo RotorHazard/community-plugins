@@ -275,35 +275,36 @@ function renderPluginCard(plugin, container) {
 
     const card = document.createElement("div");
     card.className = "plugin-card";
-    card.setAttribute("role", "button");
-    card.tabIndex = 0;
+    card.setAttribute("role", "article");
 
     card.onclick = (e) => {
-        // Don't open GitHub if clicking on a link or category badge
-        if (!e.target.closest("a") && !e.target.closest(".clickable-category")) {
+        // Let links, the requirements button, and category filters handle their clicks.
+        if (!e.target.closest("a, button") && !e.target.closest(".clickable-category")) {
             window.open(repoUrl, "_blank");
         }
     };
 
     card.innerHTML = `
         <div class="plugin-card-header">
-            <h2>${manifest.name}</h2>
+            <h2><a href="${repoUrl}" target="_blank" rel="noopener noreferrer">${manifest.name}</a></h2>
             <span class="version-badge">v${manifest.version}</span>
         </div>
         <div class="plugin-card-content">
             <p class="plugin-description">${manifest.description}</p>
-            <div class="plugin-metadata">
+            <dl class="plugin-metadata">
                 <div class="plugin-metadata-item">
-                    <strong>📅 Latest release:</strong> ${releaseDate}
-                </div>
-                <div class="plugin-metadata-item">
-                    <strong>👤 Author:</strong> ${
+                    <dt>Developer</dt>
+                    <dd>${
                         manifest.author_uri
-                            ? `<a href="${manifest.author_uri}" target="_blank" onclick="event.stopPropagation();">${manifest.author}</a>`
+                            ? `<a href="${manifest.author_uri}" target="_blank" rel="noopener noreferrer">${manifest.author}</a>`
                             : manifest.author
-                    }
+                    }</dd>
                 </div>
-            </div>
+                <div class="plugin-metadata-item">
+                    <dt>Updated</dt>
+                    <dd>${releaseDate}</dd>
+                </div>
+            </dl>
             <div class="plugin-footer">
                 ${
                     plugin.categories.length
@@ -313,9 +314,12 @@ function renderPluginCard(plugin, container) {
                 ${starCount ? `<span class="badge badge-stars" title="${starCount} stars">⭐ ${starCount}</span>` : ""}
                 ${forkCount ? `<span class="badge badge-forks" title="${forkCount} forks">🍴 ${forkCount}</span>` : ""}
             </div>
+            ${renderPluginCompatibility(plugin)}
         </div>
     `;
 
+    const author = card.querySelector(".plugin-metadata-item dd");
+    if (author && manifest.author) author.title = manifest.author;
     container.appendChild(card);
 }
 

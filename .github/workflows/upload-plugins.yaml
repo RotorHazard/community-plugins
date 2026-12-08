@@ -90,6 +90,7 @@ jobs:
         run: |
           mkdir -p ./output/plugin/diff
           uv run aws s3 cp s3://rotorhazard-community-plugins/${{ env.VERSION }}/plugin/diff/after.json ./output/plugin/diff/before.json --endpoint-url=${{ secrets.CF_R2_ENDPOINT }} || echo "{}" > ./output/plugin/diff/before.json
+          uv run aws s3 cp s3://rotorhazard-community-plugins/${{ env.VERSION }}/plugin/rotorhazard-releases.json ./output/plugin/rotorhazard-releases.json --endpoint-url=${{ secrets.CF_R2_ENDPOINT }} || echo "::warning::Release catalog unavailable; rebuilding from GitHub"
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CF_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.CF_R2_SECRET_ACCESS_KEY }}
@@ -106,6 +107,7 @@ jobs:
         run: |
           uv run jq -c . output/plugin/data.json
           uv run jq -c . output/plugin/repositories.json
+          uv run jq -c . output/plugin/rotorhazard-releases.json
 
       - name: Generate diff
         run: |
