@@ -30,7 +30,7 @@ The database checks official RotorHazard release tags every two hours and reads 
 
 This is an API requirement, not a guarantee that every later RotorHazard release has been tested. Python dependencies, hardware requirements, and other restrictions may also apply; check the plugin's documentation. A future API major version needs a compatibility review before it is used for these calculations.
 
-If the requirement is missing, invalid, or cannot be matched to a known release, the minimum version is shown as unknown. The declared API version is still displayed when available. During a temporary GitHub outage, the generator keeps the last successfully read release information.
+If the requirement is missing, invalid, or cannot be matched to a known release, the minimum version is shown as unknown. If the declared API version is known but cannot be matched, the card shows that API requirement (for example, **Requires RHAPI 1.13**) and the dialog explains that the RotorHazard release has not been mapped. During a temporary GitHub outage, the generator keeps the last successfully read release information.
 
 ## Can I use multiple plugins at the same time?
 

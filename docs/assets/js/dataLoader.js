@@ -14,12 +14,14 @@ function renderPluginCompatibility(plugin) {
     const knownRelease = typeof version === "string"
         && /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)
         && ["stable", "prerelease"].includes(compatibility.status);
-    let value = "Unknown";
+    let label = api ? "Requires RHAPI" : "Requires RotorHazard";
+    let value = api || "Unknown";
     let description = api
-        ? `Requires RHAPI ${api}; minimum RotorHazard version unknown.`
+        ? `Requires RHAPI ${api}; minimum RotorHazard version unknown. No matching release is recorded in the catalog yet.`
         : "Minimum RotorHazard version unknown.";
     let state = "unknown";
     if (knownRelease) {
+        label = "Requires RotorHazard";
         state = compatibility.status;
         value = `${version}${state === "stable" ? "+" : ""}`;
         description = state === "prerelease"
@@ -28,10 +30,10 @@ function renderPluginCompatibility(plugin) {
         description += api ? `. Required API: ${api}.` : ".";
     }
     return `<button type="button" class="plugin-compatibility plugin-compatibility--${state}"
-        aria-haspopup="dialog" aria-label="View RotorHazard requirements: ${value}"
+        aria-haspopup="dialog" aria-label="View requirements: ${label} ${value}"
         data-requirement="${description}" data-api="${api || ""}"
-        data-minimum="${value}" data-state="${state}">
-        <span class="plugin-compatibility-label">Requires RotorHazard</span>
+        data-minimum="${knownRelease ? value : api ? "Not mapped" : "Unknown"}" data-state="${state}">
+        <span class="plugin-compatibility-label">${label}</span>
         <span class="plugin-compatibility-value">${value}</span>
         ${state === "prerelease" ? '<span class="plugin-compatibility-status">Prerelease</span>' : ""}
         <span class="plugin-compatibility-action" aria-hidden="true">Info</span>

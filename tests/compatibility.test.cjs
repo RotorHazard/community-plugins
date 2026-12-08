@@ -43,6 +43,19 @@ test("stable, prerelease, and unknown requirements are explicit", () => {
     assert.match(render({}), /Minimum RotorHazard version unknown/);
 });
 
+test("RaceGOW-style requirements show the known API when no release is mapped", () => {
+    const html = render({
+        manifest: { required_rhapi_version: "1.13" },
+        compatibility: { status: "unknown", minimum_version: null },
+    });
+    assert.match(html, /plugin-compatibility-label">Requires RHAPI<\/span>/);
+    assert.match(html, /plugin-compatibility-value">1\.13<\/span>/);
+    assert.match(html, /data-api="1\.13"/);
+    assert.match(html, /data-minimum="Not mapped"/);
+    assert.match(html, /No matching release is recorded in the catalog yet/);
+    assert.doesNotMatch(html, /plugin-compatibility-value">Unknown/);
+});
+
 test("malformed metadata is not inserted into requirement HTML", () => {
     const result = render({
         manifest: { required_rhapi_version: '<img src=x onerror="alert(1)">' },
