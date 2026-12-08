@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - "metadata/**"
+      - "tests/**"
+      - ".github/workflows/tests.yaml"
   workflow_dispatch:
 
 jobs:

@@ -22,6 +22,16 @@ Plugins from the community database can be installed directly through the RotorH
 
 All plugins in the community database are open source and publicly available on GitHub. The code can be reviewed by anyone. However, always review the plugin's code and release notes before installing, especially for critical race events.
 
+## Plugin version requirements
+
+Each plugin card shows the minimum RotorHazard version derived from the plugin author's declared RHAPI requirement. This applies to the plugin version shown on the card; older plugin releases can have different requirements.
+
+The database checks official RotorHazard release tags every two hours and reads the API version from each release. It selects the earliest stable release that provides the required API within the same supported API major version. If only a prerelease is known to satisfy the requirement, the card explicitly labels it as a prerelease.
+
+This is an API requirement, not a guarantee that every later RotorHazard release has been tested. Python dependencies, hardware requirements, and other restrictions may also apply; check the plugin's documentation. A future API major version needs a compatibility review before it is used for these calculations.
+
+If the requirement is missing, invalid, or cannot be matched to a known release, the minimum version is shown as unknown. The declared API version is still displayed when available. During a temporary GitHub outage, the generator keeps the last successfully read release information.
+
 ## Can I use multiple plugins at the same time?
 
 Yes! RotorHazard supports running multiple plugins simultaneously. However, be aware that some plugins might conflict with each other if they modify the same functionality.

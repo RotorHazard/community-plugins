@@ -6,6 +6,14 @@ This project contains the database generation code for the list of community plu
 
 The documentation for this project is available at [RotorHazard Community Plugins](https://rotorhazard.github.io/community-plugins).
 
+### Minimum RotorHazard versions
+
+Metadata generation also maintains `output/plugin/rotorhazard-releases.json`. It reads literal RHAPI version constants from official RotorHazard release tags without executing upstream Python. Release listings are paginated; successfully read tags are cached and failed tag reads are retried on the next run. The scheduled workflow restores this catalog from R2 and publishes it alongside the plugin database.
+
+Each plugin receives a `compatibility` object containing `status` (`stable`, `prerelease`, or `unknown`), `minimum_version`, and, for known releases, `release_url` and `source`. It is derived from the manifest of the selected plugin release. Stable RotorHazard releases are preferred; only the same API major is considered. New API majors require an explicit review of `SUPPORTED_API_MAJORS` in `metadata/compatibility.py`.
+
+If GitHub is unavailable, the last valid catalog is retained. If no release information can be obtained or restored, generation stops before publishing rather than replacing the catalog with an empty result. Missing or unmatched plugin requirements produce an unknown result and a workflow warning.
+
 ### Before submitting
 
 If you apply the [plugin template][plugin-template] to an existing RotorHazard plugin that uses GitHub releases, please note that the community plugins database / plugin install manager is only compatible with published releases that also pass the [RHFest][rhfest-action] checks.

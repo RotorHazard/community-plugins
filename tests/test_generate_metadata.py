@@ -29,6 +29,14 @@ from .conftest import MockGitHubResponse, MockRepo
 TEST_GITHUB_TOKEN = "token-123"  # noqa: S105
 
 
+@pytest.fixture(autouse=True)
+def mock_release_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep existing plugin tests independent of the upstream release catalog."""
+    monkeypatch.setattr(
+        "metadata.summary_generator.update_catalog", AsyncMock(return_value={})
+    )
+
+
 @pytest.mark.freeze_time("2025-03-09 15:00:00+01:00")
 async def test_rotorhazard_plugin_success(
     mock_github: AsyncMock, snapshot: SnapshotAssertion
@@ -824,7 +832,7 @@ def test_metadata_main_runs_summary_generator(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(asyncio, "run", fake_run)
 
     runpy.run_path(
-        "/home/klaas/community-plugins/metadata/main.py",
+        str(Path(__file__).resolve().parents[1] / "metadata" / "main.py"),
         run_name="__main__",
     )
 

@@ -139,8 +139,9 @@
   line-height: 1.5;
 }
 
-.plugin-description {
+.md-typeset .plugin-card .plugin-description {
   display: -webkit-box;
+  min-height: 3em;
   line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -156,33 +157,58 @@
 /* ─────────────────────────────────────
    Metadata Section
 ────────────────────────────────────── */
-.plugin-metadata {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.75rem;
+.md-typeset .plugin-card .plugin-metadata {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  margin: auto 0 0;
+  padding: 2px 0 4px;
   color: var(--text-color);
-  opacity: 0.65;
-  padding: 8px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 0.75rem;
 }
 
-[data-md-color-scheme="slate"] .plugin-metadata {
-  border-top-color: rgba(255, 255, 255, 0.06);
-  border-bottom-color: rgba(255, 255, 255, 0.06);
+.md-typeset .plugin-card .plugin-metadata-item {
+  min-width: 0;
 }
 
-.plugin-metadata-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.md-typeset .plugin-card .plugin-metadata dt {
+  margin: 0 0 3px;
+  color: #64748b;
+  font-size: 0.65rem;
+  font-weight: 400;
+}
+
+.md-typeset .plugin-card .plugin-metadata-item:last-child {
+  text-align: right;
+}
+
+.md-typeset .plugin-card .plugin-metadata dd {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.5;
 }
 
-.plugin-metadata-item strong {
-  font-weight: 600;
-  opacity: 1;
+.md-typeset .plugin-card .plugin-metadata dd a {
+  font-weight: 500;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .plugin-card .plugin-metadata dt {
+  color: #94a3b8;
+}
+
+.plugin-card h2 a {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
+.plugin-card h2 a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 /* ─────────────────────────────────────
@@ -211,12 +237,344 @@
 /* ─────────────────────────────────────
    Footer & Badges
 ────────────────────────────────────── */
+.md-typeset .plugin-card .plugin-compatibility {
+  box-sizing: border-box;
+  display: flex;
+  width: calc(100% + 40px);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 -20px -18px;
+  padding: 8px 20px;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 0;
+  background: rgba(15, 23, 42, 0.025);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 400;
+  text-align: left;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.md-typeset .plugin-card .plugin-compatibility-label {
+  color: #64748b;
+}
+
+.md-typeset .plugin-card .plugin-compatibility-value {
+  color: var(--text-color);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .plugin-card .plugin-compatibility-action {
+  margin: 0 0 0 auto;
+  padding: 4px 0;
+  color: #475569;
+  font: inherit;
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.md-typeset .plugin-card .plugin-compatibility:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.md-typeset .plugin-card .plugin-compatibility:focus-visible {
+  outline: 2px solid #c2410c;
+  outline-offset: -3px;
+}
+
+.md-typeset .plugin-card .plugin-compatibility-status {
+  color: #92400e;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .plugin-card .plugin-compatibility {
+  border-top-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+[data-md-color-scheme="slate"] .md-typeset .plugin-card .plugin-compatibility-label,
+[data-md-color-scheme="slate"] .md-typeset .plugin-card .plugin-compatibility-action {
+  color: #94a3b8;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .plugin-card .plugin-compatibility-status {
+  color: #fcd34d;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .plugin-card .plugin-compatibility:focus-visible {
+  outline-color: #fbbf24;
+}
+
+/* The dialog lives outside article typography to avoid documentation callouts. */
+html:has(.plugin-requirements-dialog[open]) {
+  overflow: hidden;
+  padding-right: var(--requirements-scrollbar-gap, 0px);
+}
+
+.plugin-requirements-dialog {
+  --requirements-bg: #ffffff;
+  --requirements-fg: #18181b;
+  --requirements-muted: #71717a;
+  --requirements-border: #e4e4e7;
+  --requirements-soft: #f4f4f5;
+  --requirements-ring: #a1a1aa;
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(480px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--requirements-border);
+  border-radius: 12px;
+  background: var(--requirements-bg);
+  color: var(--requirements-fg);
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.25);
+  font-family: var(--md-text-font-family, sans-serif);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.plugin-requirements-dialog::backdrop {
+  width: 100vw;
+  height: 100dvh;
+  background: rgba(0, 0, 0, 0.5);
+
+}
+
+.requirements-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 0;
+}
+
+.requirements-dialog-header h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.requirements-dialog-plugin {
+  margin: 6px 0 0;
+  color: var(--requirements-muted);
+  overflow-wrap: anywhere;
+  font-size: 0.7rem;
+}
+
+.plugin-requirements-dialog form {
+  margin: 0;
+}
+
+.plugin-requirements-dialog button {
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.requirements-dialog-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--requirements-muted);
+}
+
+.requirements-dialog-close:hover {
+  background: var(--requirements-soft);
+  color: var(--requirements-fg);
+}
+
+.requirements-dialog-close-icon {
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("../icons/x.svg") center / contain no-repeat;
+}
+
+.requirements-dialog-body {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.requirements-dialog-minimum {
+  display: grid;
+  gap: 2px;
+  padding: 16px 20px;
+  border: 1px solid var(--requirements-border);
+  border-radius: 10px;
+  background: var(--requirements-soft);
+}
+
+.requirements-dialog-minimum span {
+  color: var(--requirements-muted);
+  font-size: 0.7rem;
+}
+
+.requirements-dialog-minimum strong {
+  font-size: 1.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.requirements-dialog-api {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--requirements-border);
+  font-size: 0.7rem;
+}
+
+.requirements-dialog-api dt {
+  color: var(--requirements-muted);
+}
+
+.requirements-dialog-api dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.requirements-dialog-body p {
+  margin: 0;
+  font-size: 0.7rem;
+}
+
+.requirements-dialog-note {
+  color: var(--requirements-muted);
+}
+
+.requirements-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--requirements-border);
+}
+
+.requirements-dialog-footer a {
+  color: var(--requirements-fg);
+  font-size: 0.65rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.requirements-dialog-done {
+  padding: 8px 16px;
+  border: 1px solid var(--requirements-fg);
+  background: var(--requirements-fg);
+  color: var(--requirements-bg);
+  white-space: nowrap;
+}
+
+.plugin-requirements-dialog :is(button, a):focus-visible {
+  outline: 2px solid var(--requirements-ring);
+  outline-offset: 3px;
+}
+
+[data-md-color-scheme="slate"] .plugin-requirements-dialog {
+  --requirements-bg: #18181b;
+  --requirements-fg: #fafafa;
+  --requirements-muted: #a1a1aa;
+  --requirements-border: #3f3f46;
+  --requirements-soft: #27272a;
+  border-color: var(--requirements-border);
+}
+
+.requirements-dialog-handle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .plugin-requirements-dialog {
+    inset: auto 0 0;
+    width: 100vw;
+    max-height: calc(100dvh - 16px);
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+  }
+
+  .plugin-requirements-dialog[open] {
+    animation: requirements-drawer-in 200ms ease-out;
+  }
+
+  .plugin-requirements-dialog .requirements-dialog-handle {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+  }
+
+  .requirements-dialog-handle span {
+    width: 32px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--requirements-border);
+  }
+
+  .requirements-dialog-header {
+    padding-top: 8px;
+  }
+
+  .requirements-dialog-header form {
+    display: none;
+  }
+
+  .requirements-dialog-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 12px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+
+  .requirements-dialog-done {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+@keyframes requirements-drawer-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plugin-requirements-dialog[open] {
+    animation: none;
+  }
+}
+
 .plugin-footer {
   display: flex;
   gap: 6px;
   align-items: center;
   flex-wrap: wrap;
-  margin-top: auto;
+  margin-top: 0;
 }
 
 /* Badge Base */
@@ -346,12 +704,18 @@
     gap: 8px;
   }
 
-  .plugin-description {
+  .md-typeset .plugin-card .plugin-description {
     font-size: 0.8rem;
   }
 
-  .plugin-metadata {
-    padding: 6px 0;
+  .md-typeset .plugin-card .plugin-compatibility {
+    width: calc(100% + 32px);
+    margin: 0 -16px -14px;
+    padding: 8px 16px;
+  }
+
+  .md-typeset .plugin-card .plugin-metadata {
+    padding: 2px 0 4px;
     gap: 8px;
     font-size: 0.7rem;
   }
@@ -363,6 +727,18 @@
 }
 
 @media (max-width: 1024px) and (min-width: 769px) {
+  .plugin-card-content {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .md-typeset .plugin-card .plugin-compatibility {
+    width: calc(100% + 36px);
+    margin-right: -18px;
+    margin-left: -18px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
   .plugin-card-header {
     padding: 14px 18px;
   }

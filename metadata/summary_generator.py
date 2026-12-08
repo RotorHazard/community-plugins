@@ -6,6 +6,7 @@ from pathlib import Path
 from time import perf_counter
 
 from aiogithubapi import GitHubAPI
+from compatibility import resolve_requirement, update_catalog
 from const import LOGGER
 from plugin_metadata_generator import PluginMetadataGenerator
 
@@ -116,6 +117,9 @@ class SummaryGenerator:
         start_time = perf_counter()
 
         async with GitHubAPI(token=github_token) as github:
+            catalog = await update_catalog(
+                github, Path(self.output_dir) / "rotorhazard-releases.json"
+            )
             generators = [PluginMetadataGenerator(repo) for repo in self.repos_list]
             tasks = [g.fetch_metadata(github) for g in generators]
             results = await asyncio.gather(*tasks)
@@ -138,6 +142,13 @@ class SummaryGenerator:
                     archived_plugins += 1
                     continue
 
+                requirement = metadata.get("manifest", {}).get("required_rhapi_version")
+                metadata["compatibility"] = resolve_requirement(requirement, catalog)
+                if metadata["compatibility"]["status"] == "unknown":
+                    LOGGER.warning(
+                        f"Cannot determine minimum RotorHazard for {generator.repo} "
+                        f"(RHAPI requirement: {requirement})"
+                    )
                 plugin_data[repo_id] = metadata
                 valid_repositories.append(metadata.get("repository"))
 
