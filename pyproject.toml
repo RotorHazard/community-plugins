@@ -16,12 +16,12 @@ dev = [
   "covdefaults==2.3.0",
   "pre-commit-hooks==6.0.0",
   "prek>=0.2.19",
-  "pytest==9.1.1",
-  "pytest-asyncio==1.4.0",
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
   "pytest-cov==7.1.0",
   "pytest-freezer==0.4.9",
-  "ruff==0.15.22",
-  "syrupy==6.0.0",
+  "ruff==0.17.2",
+  "syrupy==7.0.3",
 ]
 docs = [
   "zensical>=0.0.33",
@@ -67,6 +67,7 @@ lint.ignore = [
   "COM812",
 
   # Custom ignores
+  "CPY001",  # Copyright headers are not required for this repository
   "G004",    # Allow logging with f-strings
 ]
 
