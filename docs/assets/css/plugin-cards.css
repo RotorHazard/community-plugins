@@ -458,6 +458,17 @@ html:has(.plugin-requirements-dialog[open]) {
   font-size: 0.7rem;
 }
 
+.requirements-dialog-source {
+  color: var(--requirements-fg);
+  font-size: 0.7rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.requirements-dialog-source[hidden] {
+  display: none;
+}
+
 .requirements-dialog-note {
   color: var(--requirements-muted);
 }

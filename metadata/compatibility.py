@@ -13,6 +13,7 @@ from const import LOGGER
 
 REPOSITORY = "RotorHazard/RotorHazard"
 API_PATH = "src/server/RHAPI.py"
+DEVELOPMENT_KEY = "development"
 # A new API major needs an explicit compatibility review before enabling it.
 SUPPORTED_API_MAJORS = {1}
 RELEASE_PATTERN = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?")
@@ -30,10 +31,17 @@ def read_api_version(source: str) -> str:
     """Read literal API constants without importing or executing upstream code."""
     constants = {}
     for node in ast.parse(source).body:
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    constants[target.id] = node.value.value
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if not isinstance(target, ast.Name) or target.id not in {
+                "API_VERSION_MAJOR",
+                "API_VERSION_MINOR",
+            }:
+                continue
+            if target.id in constants or not isinstance(node.value, ast.Constant):
+                raise ValueError("Computed or reassigned RHAPI constants")
+            constants[target.id] = node.value.value
     values = [constants.get(f"API_VERSION_{part}") for part in ("MAJOR", "MINOR")]
     if any(type(value) is not int or value < 0 for value in values):
         raise ValueError("Missing or invalid RHAPI version constants")
@@ -49,6 +57,9 @@ def load_catalog(path: Path) -> dict[str, dict]:
         if not isinstance(data, dict):
             raise TypeError("Expected a release catalog object")  # noqa: TRY301
         for tag, entry in data.items():
+            if tag == DEVELOPMENT_KEY:
+                validate_development(entry)
+                continue
             match = RELEASE_PATTERN.fullmatch(tag)
             if (
                 not match
@@ -66,10 +77,63 @@ def load_catalog(path: Path) -> dict[str, dict]:
     return data
 
 
+def validate_development(entry: dict) -> None:
+    """Require immutable evidence for an observed development API."""
+    if not isinstance(entry, dict):
+        raise TypeError("Development evidence must be an object")
+    commit = entry.get("commit", "")
+    if (
+        entry.get("channel") != "development"
+        or not isinstance(entry.get("branch"), str)
+        or not entry["branch"]
+        or not isinstance(commit, str)
+        or re.fullmatch(r"[0-9a-f]{40}", commit) is None
+        or api_version(entry.get("rhapi_version")) is None
+        or entry.get("source")
+        != f"https://github.com/{REPOSITORY}/blob/{commit}/{API_PATH}"
+    ):
+        raise ValueError("Invalid development API evidence")
+
+
+async def update_development(github: GitHubAPI, catalog: dict[str, dict]) -> None:
+    """Refresh the official default branch, retaining the last good observation."""
+    try:
+        repository = await github.repos.get(REPOSITORY)
+        branch = repository.data.default_branch
+        commits = await github.repos.list_commits(
+            REPOSITORY, sha=branch, path=API_PATH, per_page=1, page=1
+        )
+        if not commits.data:
+            raise ValueError("No development commit available")  # noqa: TRY301
+        commit = commits.data[0].sha
+        if not isinstance(commit, str) or re.fullmatch(r"[0-9a-f]{40}", commit) is None:
+            raise ValueError("Invalid development commit")  # noqa: TRY301
+        previous = catalog.get(DEVELOPMENT_KEY, {})
+        if previous.get("commit") == commit and previous.get("branch") == branch:
+            return
+        content = await github.repos.contents.get(
+            REPOSITORY, f"{API_PATH}?ref={commit}"
+        )
+        source = base64.b64decode(content.data.content).decode("utf-8")
+        entry = {
+            "channel": "development",
+            "branch": branch,
+            "commit": commit,
+            "rhapi_version": read_api_version(source),
+            "source": f"https://github.com/{REPOSITORY}/blob/{commit}/{API_PATH}",
+        }
+        validate_development(entry)
+        catalog[DEVELOPMENT_KEY] = entry
+    except (GitHubException, ValueError, SyntaxError, TimeoutError) as err:
+        LOGGER.warning(
+            f"Cannot refresh development API; keeping cached evidence: {err}"
+        )
+
+
 async def update_catalog(github: GitHubAPI, path: Path) -> dict[str, dict]:
     """Fetch all release pages and cache successful tag reads across runs."""
     catalog = load_catalog(path)
-    has_cache = bool(catalog)
+    has_cache = any(key != DEVELOPMENT_KEY for key in catalog)
     complete = True
     page = 1
     try:
@@ -119,11 +183,12 @@ async def update_catalog(github: GitHubAPI, path: Path) -> dict[str, dict]:
             f"Cannot refresh RotorHazard releases; keeping cached data: {err}"
         )
 
-    if not catalog:
+    if not any(key != DEVELOPMENT_KEY for key in catalog):
         # Do not publish an empty catalog over the last good remote copy.
         raise ValueError("No RotorHazard release information available")
     if not has_cache and not complete:
         raise ValueError("Initial RotorHazard release discovery is incomplete; retry")
+    await update_development(github, catalog)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
@@ -138,6 +203,8 @@ def resolve_requirement(required: Any, catalog: dict[str, dict]) -> dict:
         return result
     candidates = []
     for tag, entry in catalog.items():
+        if tag == DEVELOPMENT_KEY:
+            continue
         offered = api_version(entry["rhapi_version"])
         if offered[0] == api[0] and offered[1] >= api[1]:
             match = RELEASE_PATTERN.fullmatch(tag)
@@ -153,6 +220,17 @@ def resolve_requirement(required: Any, catalog: dict[str, dict]) -> dict:
             )
             candidates.append((key, tag, entry))
     if not candidates:
+        development = catalog.get(DEVELOPMENT_KEY)
+        if development is not None:
+            offered = api_version(development["rhapi_version"])
+            if offered[0] == api[0] and offered[1] >= api[1]:
+                return {
+                    "status": "development",
+                    "minimum_version": None,
+                    "branch": development["branch"],
+                    "commit": development["commit"],
+                    "source": development["source"],
+                }
         return result
     _, tag, entry = min(candidates)
     return {

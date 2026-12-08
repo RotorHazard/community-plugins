@@ -99,3 +99,21 @@ for (const script of ["homepage.js", "plugins.js"]) {
         assert.equal(opened.length, 1);
     });
 }
+
+test("development evidence shows a build requirement and immutable source", () => {
+    const source = `https://github.com/RotorHazard/RotorHazard/blob/${"a".repeat(40)}/src/server/RHAPI.py`;
+    const plugin = {
+        manifest: { required_rhapi_version: "1.13" },
+        compatibility: { status: "development", minimum_version: null, source },
+    };
+    const html = render(plugin);
+    assert.match(html, /plugin-compatibility-value">Development build<\/span>/);
+    assert.match(html, /data-state="development"/);
+    assert.match(html, /data-api="1\.13"/);
+    assert.match(html, /its API can still change/);
+    assert.ok(html.includes(`data-source="${source}"`));
+    assert.doesNotMatch(html, /4\.6|Unknown|Not mapped/);
+    plugin.compatibility.source = 'javascript:alert(1)" onclick="alert(1)';
+    assert.match(render(plugin), /data-source=""/);
+    assert.doesNotMatch(render(plugin), /javascript:|onclick=/);
+});

@@ -14,6 +14,10 @@ function renderPluginCompatibility(plugin) {
     const knownRelease = typeof version === "string"
         && /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)
         && ["stable", "prerelease"].includes(compatibility.status);
+    const development = api && compatibility?.status === "development";
+    const source = typeof compatibility?.source === "string"
+        && /^https:\/\/github\.com\/RotorHazard\/RotorHazard\/blob\/[0-9a-f]{40}\/src\/server\/RHAPI\.py$/.test(compatibility.source)
+        ? compatibility.source : "";
     let label = api ? "Requires RHAPI" : "Requires RotorHazard";
     let value = api || "Unknown";
     let description = api
@@ -29,10 +33,16 @@ function renderPluginCompatibility(plugin) {
             : `Requires RotorHazard ${version} or newer`;
         description += api ? `. Required API: ${api}.` : ".";
     }
+    if (development) {
+        state = "development";
+        label = "Requires RotorHazard";
+        value = "Development build";
+        description = `RHAPI ${api} is observed on the official development branch. No matching stable release or prerelease is known in the catalog. A development build is required; its API can still change.`;
+    }
     return `<button type="button" class="plugin-compatibility plugin-compatibility--${state}"
         aria-haspopup="dialog" aria-label="View requirements: ${label} ${value}"
         data-requirement="${description}" data-api="${api || ""}"
-        data-minimum="${knownRelease ? value : api ? "Not mapped" : "Unknown"}" data-state="${state}">
+        data-minimum="${development ? "Development build" : knownRelease ? value : api ? "Not mapped" : "Unknown"}" data-state="${state}" data-source="${source}">
         <span class="plugin-compatibility-label">${label}</span>
         <span class="plugin-compatibility-value">${value}</span>
         ${state === "prerelease" ? '<span class="plugin-compatibility-status">Prerelease</span>' : ""}
@@ -65,6 +75,7 @@ function openPluginRequirements(trigger) {
                 </div>
                 <dl class="requirements-dialog-api"><dt>Required RHAPI</dt><dd></dd></dl>
                 <p id="plugin-requirements-description"></p>
+                <a class="requirements-dialog-source" hidden>View development snapshot</a>
                 <p class="requirements-dialog-note">Based on the plugin author's declared API requirement. Additional software or hardware requirements may apply.</p>
             </div>
             <div class="requirements-dialog-footer">
@@ -115,6 +126,13 @@ function openPluginRequirements(trigger) {
     }
     const card = trigger.closest(".plugin-card");
     dialog.querySelector(".requirements-dialog-plugin").textContent = card.querySelector("h2").textContent;
+    const sourceLink = dialog.querySelector(".requirements-dialog-source");
+    const developmentSource = trigger.dataset.state === "development" && trigger.dataset.source;
+    sourceLink.hidden = !developmentSource;
+    if (developmentSource) sourceLink.href = developmentSource;
+    else sourceLink.removeAttribute("href");
+    dialog.querySelector(".requirements-dialog-minimum span").textContent = trigger.dataset.state === "development"
+        ? "Required RotorHazard build" : "Minimum RotorHazard version";
     dialog.querySelector(".requirements-dialog-minimum strong").textContent = trigger.dataset.minimum;
     dialog.querySelector(".requirements-dialog-api dd").textContent = trigger.dataset.api || "Not specified";
     dialog.querySelector("#plugin-requirements-description").textContent = trigger.dataset.state === "stable"

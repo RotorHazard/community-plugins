@@ -13,6 +13,7 @@ from compatibility import (
     read_api_version,
     resolve_requirement,
     update_catalog,
+    update_development,
 )
 from metadata.summary_generator import SummaryGenerator
 
@@ -30,6 +31,9 @@ def entry(version: str, api: str, *, prerelease: bool = False) -> dict:
 def github_client(releases: list) -> MagicMock:
     """Mock paginated release discovery and the contents API."""
     github = MagicMock()
+    github.repos.get = AsyncMock(
+        side_effect=GitHubException("development not configured")
+    )
     github.repos.releases.list = AsyncMock(return_value=SimpleNamespace(data=releases))
     source = (
         "raise Exception('must not execute')\n"
@@ -200,3 +204,101 @@ async def test_summary_enriches_selected_manifest(
     assert requirement["status"] == "stable"
     diff = json.loads((tmp_path / "diff/after.json").read_text())
     assert diff["1"]["compatibility"] == requirement
+
+
+def development(api: str = "1.13") -> dict:
+    """Immutable official API evidence without a claimed release number."""
+    commit = "b" * 40
+    return {
+        "channel": "development",
+        "branch": "main",
+        "commit": commit,
+        "rhapi_version": api,
+        "source": f"https://github.com/RotorHazard/RotorHazard/blob/{commit}/src/server/RHAPI.py",
+    }
+
+
+def test_development_promotes_to_prerelease_then_stable() -> None:
+    """New published evidence replaces the development-only requirement."""
+    catalog = {"development": development(), "v4.5.1": entry("4.5.1", "1.7")}
+    result = resolve_requirement("1.13", catalog)
+    assert result["status"] == "development"
+    assert result["minimum_version"] is None
+    assert result["source"] == catalog["development"]["source"]
+    assert resolve_requirement("1.14", catalog)["status"] == "unknown"
+    assert resolve_requirement("2.0", catalog)["status"] == "unknown"
+    catalog["v4.6.0-beta.1"] = entry("4.6.0-beta.1", "1.13", prerelease=True)
+    assert resolve_requirement("1.13", catalog)["status"] == "prerelease"
+    catalog["v4.6.0"] = entry("4.6.0", "1.13")
+    assert resolve_requirement("1.13", catalog)["status"] == "stable"
+    assert resolve_requirement("1.13", catalog)["minimum_version"] == "4.6.0"
+
+
+async def test_default_branch_pinned_cached_and_outage_safe(tmp_path: Path) -> None:
+    """Pin the API-changing commit, avoid duplicate source reads, retain evidence."""
+    path = tmp_path / "catalog.json"
+    github = github_client([release("v4.5.1")])
+    github.repos.get.side_effect = None
+    github.repos.get.return_value = SimpleNamespace(
+        data=SimpleNamespace(default_branch="main")
+    )
+    github.repos.list_commits = AsyncMock(
+        return_value=SimpleNamespace(data=[SimpleNamespace(sha="b" * 40)])
+    )
+    source = (
+        "raise Exception('never execute')\n"
+        "API_VERSION_MAJOR = 1\nAPI_VERSION_MINOR = 13"
+    )
+    github.repos.contents.get.return_value.data.content = base64.b64encode(
+        source.encode()
+    ).decode()
+    catalog = await update_catalog(github, path)
+    assert catalog["development"] == development()
+    assert load_catalog(path) == catalog
+    assert github.repos.list_commits.call_args.kwargs["path"] == "src/server/RHAPI.py"
+    assert github.repos.contents.get.call_args.args[1].endswith("?ref=" + "b" * 40)
+    github.repos.contents.get.reset_mock()
+    assert await update_catalog(github, path) == catalog
+    github.repos.contents.get.assert_not_awaited()
+    github.repos.list_commits.side_effect = GitHubException("offline")
+    assert await update_catalog(github, path) == catalog
+
+
+@pytest.mark.parametrize("commit", [None, "main", "", 42])
+async def test_bad_development_commits_do_not_replace_cache(commit: object) -> None:
+    """An invalid upstream response cannot overwrite the last good evidence."""
+    github = github_client([])
+    github.repos.get.side_effect = None
+    github.repos.get.return_value = SimpleNamespace(
+        data=SimpleNamespace(default_branch="main")
+    )
+    github.repos.list_commits = AsyncMock(
+        return_value=SimpleNamespace(data=[SimpleNamespace(sha=commit)])
+    )
+    catalog = {"development": development()}
+    await update_development(github, catalog)
+    assert catalog == {"development": development()}
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        {},
+        {**development(), "commit": 42},
+        {**development(), "source": "https://example.com"},
+    ],
+)
+def test_invalid_development_cache(tmp_path: Path, value: object) -> None:
+    """Development entries require official immutable source provenance."""
+    path = tmp_path / "catalog.json"
+    path.write_text(json.dumps({"development": value}))
+    assert load_catalog(path) == {}
+
+
+def test_reassigned_api_constants_require_review() -> None:
+    """A changed upstream declaration must not silently overwrite evidence."""
+    with pytest.raises(ValueError, match="constants"):
+        read_api_version(
+            "API_VERSION_MAJOR=1\nAPI_VERSION_MINOR=7\nAPI_VERSION_MINOR=compute()"
+        )
