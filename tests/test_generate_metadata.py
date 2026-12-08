@@ -832,7 +832,7 @@ def test_metadata_main_runs_summary_generator(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(asyncio, "run", fake_run)
 
     runpy.run_path(
-        "/home/klaas/community-plugins/metadata/main.py",
+        str(Path(__file__).resolve().parents[1] / "metadata" / "main.py"),
         run_name="__main__",
     )
 

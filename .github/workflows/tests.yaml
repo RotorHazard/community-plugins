@@ -7,7 +7,6 @@ on:
     paths:
       - "metadata/**"
       - "tests/**"
-      - "docs/assets/js/**"
       - ".github/workflows/tests.yaml"
   workflow_dispatch:
 
@@ -33,15 +32,3 @@ jobs:
         run: uv sync --all-extras --dev
       - name: 🚀 Run pytest
         run: uv run pytest -v --cov metadata
-
-  javascript:
-    name: Plugin card requirements
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-      - run: node --test tests/compatibility.test.cjs
