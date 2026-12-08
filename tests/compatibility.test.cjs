@@ -43,6 +43,19 @@ test("stable, prerelease, and unknown requirements are explicit", () => {
     assert.match(render({}), /Minimum RotorHazard version unknown/);
 });
 
+test("RaceGOW-style requirements show the known API when no release is mapped", () => {
+    const html = render({
+        manifest: { required_rhapi_version: "1.13" },
+        compatibility: { status: "unknown", minimum_version: null },
+    });
+    assert.match(html, /plugin-compatibility-label">Requires RHAPI<\/span>/);
+    assert.match(html, /plugin-compatibility-value">1\.13<\/span>/);
+    assert.match(html, /data-api="1\.13"/);
+    assert.match(html, /data-minimum="Not mapped"/);
+    assert.match(html, /No matching release is recorded in the catalog yet/);
+    assert.doesNotMatch(html, /plugin-compatibility-value">Unknown/);
+});
+
 test("malformed metadata is not inserted into requirement HTML", () => {
     const result = render({
         manifest: { required_rhapi_version: '<img src=x onerror="alert(1)">' },
@@ -86,3 +99,21 @@ for (const script of ["homepage.js", "plugins.js"]) {
         assert.equal(opened.length, 1);
     });
 }
+
+test("development evidence shows a build requirement and immutable source", () => {
+    const source = `https://github.com/RotorHazard/RotorHazard/blob/${"a".repeat(40)}/src/server/RHAPI.py`;
+    const plugin = {
+        manifest: { required_rhapi_version: "1.13" },
+        compatibility: { status: "development", minimum_version: null, source },
+    };
+    const html = render(plugin);
+    assert.match(html, /plugin-compatibility-value">Development build<\/span>/);
+    assert.match(html, /data-state="development"/);
+    assert.match(html, /data-api="1\.13"/);
+    assert.match(html, /its API can still change/);
+    assert.ok(html.includes(`data-source="${source}"`));
+    assert.doesNotMatch(html, /4\.6|Unknown|Not mapped/);
+    plugin.compatibility.source = 'javascript:alert(1)" onclick="alert(1)';
+    assert.match(render(plugin), /data-source=""/);
+    assert.doesNotMatch(render(plugin), /javascript:|onclick=/);
+});
