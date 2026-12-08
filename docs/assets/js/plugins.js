@@ -327,6 +327,7 @@ function renderPluginCard(plugin, container) {
  * Scroll handler voor lazy loading.
  */
 function handleScroll() {
+    if (document.querySelector("#plugin-requirements-dialog[open]")) return;
     const scrollY = window.scrollY + window.innerHeight;
     const docHeight = document.documentElement.scrollHeight;
 
