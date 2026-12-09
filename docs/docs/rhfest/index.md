@@ -23,7 +23,7 @@ Using RHFest ensures your plugin remains compliant with RotorHazard requirements
 - Detects issues automatically during development
 - Validates pull requests and main branch updates
 - Can run on a daily schedule to verify ongoing compliance
-- Can run locally through pre-commit or Docker
+- Can run locally through pre-commit or the standalone CLI
 - Reports stable rule codes that can be selected or suppressed explicitly
 - Reduces manual review effort and improves consistency
 
@@ -56,10 +56,12 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: 🚀 Run RHFest validation
-        uses: RotorHazard/rhfest-action@v3.2.3
+        uses: RotorHazard/rhfest-action@v4.0.0
 ```
 
 This configuration runs RHFest automatically on pushes to `main`, on pull requests, and once per day. The complete release tag keeps validation reproducible. Update it deliberately when a newer RHFest release is available, for example through Renovate.
+
+The native Action supports GitHub-hosted Ubuntu runners and provisions Python through uv. Custom runners need Bash and must support uv and its provisioned Python runtime. The Action installs RHFest from the selected release and its lockfile in an isolated environment; it validates the checked-out plugin repository.
 
 ### Selecting or ignoring rules
 
@@ -67,7 +69,7 @@ RHFest groups its stable rule codes into repository structure (`STR`), manifest 
 
 ```yaml
       - name: 🚀 Run selected RHFest validation
-        uses: RotorHazard/rhfest-action@v3.2.3
+        uses: RotorHazard/rhfest-action@v4.0.0
         with:
           select: "STR,MAN,RH002"
           ignore: "MAN002"
@@ -77,35 +79,56 @@ RHFest groups its stable rule codes into repository structure (`STR`), manifest 
 
 ## Pre-commit
 
-RHFest is also available as an official Docker-based pre-commit hook. The example pins a complete release so every contributor runs the same RHFest version:
+RHFest is also available as an official Python pre-commit hook. Install Python 3.12+ before running it. The example pins a complete release so every contributor runs the same RHFest version:
 
 ```yaml
 repos:
   - repo: https://github.com/RotorHazard/rhfest-action
-    rev: v3.2.3
+    rev: v4.0.0
     hooks:
       - id: rhfest
         name: 🎉 Check RHFest
         stages: [pre-commit, pre-push, manual]
 ```
 
-Docker must be available when the hook runs. Pre-commit builds RHFest from the selected release and caches the resulting image for later checks. Run `pre-commit autoupdate` periodically to update the configuration to the latest published RHFest tag while keeping the selected version explicit and reproducible.
+Pre-commit installs RHFest from the selected release in an isolated Python environment, resolving dependencies from that release's package metadata. Docker is no longer required. If pre-commit selects an older interpreter, add `language_version: python3.12` under the hook to select an installed supported Python version.
 
-## Run locally with Docker
-
-You can run the same validation manually from the root of a plugin repository:
+Run the check from the plugin repository root:
 
 ```bash
-docker run --rm -v "$(pwd):/repo" ghcr.io/rotorhazard/rhfest-action:v3.2.3
+pre-commit run rhfest --all-files
 ```
 
-Selection flags are also available when running the container directly:
+Run `pre-commit autoupdate` periodically to update the configuration to the latest published RHFest tag while keeping the selected version explicit and reproducible. Keep any existing selector arguments and hook stages when updating.
+
+## Run locally without Docker
+
+With [uv](https://docs.astral.sh/uv/) installed, run the pinned CLI release from the root of a plugin repository. uv provisions Python 3.12 and installs RHFest in an isolated environment:
 
 ```bash
-docker run --rm -v "$(pwd):/repo" \
-  ghcr.io/rotorhazard/rhfest-action:v3.2.3 \
-  --select STR,MAN,RH002 --ignore MAN002
+uvx --python 3.12 rhfest@4.0.0
 ```
+
+Selection flags are also available in the CLI:
+
+```bash
+uvx --python 3.12 rhfest@4.0.0 --select STR,MAN,RH002 --ignore MAN002
+```
+
+Alternatively, install the same release with [pipx](https://pipx.pypa.io/), using an installed Python 3.12+ interpreter:
+
+```bash
+pipx install --python python3.12 'rhfest==4.0.0'
+rhfest
+```
+
+### Migrating from Docker or RHFest v3
+
+Starting with v4.0.0, new Docker images are no longer published. Historical images and v3 release refs remain available. Replace direct Docker image steps with `uses: RotorHazard/rhfest-action@v4.0.0`, local Docker hooks with the official Python hook above, and `docker run` commands with the pinned CLI. Run local validation from the same plugin repository root that was previously mounted at `/repo`.
+
+Install Python 3.12+ before upgrading a pre-commit hook. Preserve existing `select`/`ignore` inputs, CLI selector arguments and hook stages. The Action's `target` input, CLI `--target` argument and `RHFEST_TARGET`/`INPUT_TARGET` environment variables have been removed; delete them when upgrading. There is no replacement target setting or manifest field. See the [v4.0.0 release notes](https://github.com/RotorHazard/rhfest-action/releases/tag/v4.0.0) for the full migration details.
+
+Validation keeps the same failure behavior: errors exit with code `1`, invalid configuration exits with code `2`, and warnings alone exit with code `0`.
 
 ## Results and reporting
 
@@ -122,6 +145,6 @@ This badge updates automatically to reflect the latest validation result.
 ## Learn more
 
 - [RHFest GitHub repository](https://github.com/RotorHazard/rhfest-action)
-- [RHFest Docker image](https://github.com/RotorHazard/rhfest-action/pkgs/container/rhfest-action)
+- [RHFest on PyPI](https://pypi.org/project/rhfest/)
 - [Plugin tutorial](../plugin/tutorial.md) - Learn how to create a plugin
 - [Manifest reference](../plugin/index.md#manifestjson) - Details about the manifest.json file
