@@ -1,85 +1,78 @@
 ---
 id: rhfest
-title: RHFest Action
-description: Automated validation for RotorHazard plugins via GitHub Actions
+title: RHFest
+description: Check your RotorHazard plugin locally, in GitHub Actions or before committing
 hide:
   - navigation
 ---
 
-# RHFest Action
+# RHFest
 
-**RHFest** validates RotorHazard plugin repositories against the official structure, manifest, and Python entry-point requirements. It checks the repository layout, validates every supported `manifest.json` field, confirms that the plugin folder matches the manifest `domain`, parses the plugin source, validates `initialize(rhapi)`, and detects access to private RHAPI internals.
+RHFest checks your RotorHazard plugin's structure, `manifest.json` and Python source. Run it locally while developing, then add it to GitHub Actions to catch problems before release. A passing RHFest workflow is required when [submitting a plugin to the community database](../plugin/include.md).
 
-This helps plugin authors maintain consistent quality and catch problems before release. It is also a mandatory part if you want to add a plugin to the database.
+RHFest checks:
 
-## How it works
+| Area | What it checks |
+| --- | --- |
+| Repository structure | Plugin location and entry-point file |
+| Manifest | JSON syntax, supported fields and a `domain` matching the plugin folder |
+| Python source | Syntax, `initialize(rhapi)` and access to private RHAPI internals |
+| RHAPI compatibility | Known API availability, call signatures and deprecation/removal evidence |
+| LED effects | Sleep calls in registered effect handlers |
 
-Once configured, RHFest runs automatically whenever code is pushed or a pull request is opened. It reports stable rule codes, source locations, and help text directly in the GitHub Actions logs. Errors fail the workflow; warnings remain visible without failing validation.
+Errors fail validation. Compatibility and LED-effect warnings help you review possible issues without failing the check. RHFest performs static analysis without executing your plugin; test it in RotorHazard as well, because a passing check does not guarantee runtime compatibility.
 
-## Benefits
+## Try it locally
 
-Using RHFest ensures your plugin remains compliant with RotorHazard requirements:
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, open a terminal in your plugin repository root and run:
 
-- Detects issues automatically during development
-- Validates pull requests and main branch updates
-- Can run on a daily schedule to verify ongoing compliance
-- Can run locally through pre-commit or the standalone CLI
-- Reports stable rule codes that can be selected or suppressed explicitly
-- Reduces manual review effort and improves consistency
+```bash
+uvx --python 3.15 rhfest@4.0.0
+```
 
-## Installation
+uv runs the pinned RHFest release in an isolated environment and can provision Python if needed. No Docker or project dependency changes are required.
 
-!!! tip "Start from the official template"
-    The RHFest workflow is already included by default in the [plugin template repository](https://github.com/RotorHazard/plugin-template). If you are starting from that template, no further setup is required.
+The examples on this page use Python 3.15. RHFest supports Python 3.12 or newer; its interpreter is independent of the Python version running RotorHazard.
 
-For existing repositories, create a new file at `.github/workflows/rhfest.yaml` and add the following content:
+## Add GitHub Actions validation
+
+!!! tip "Using the official template?"
+    The [plugin template](https://github.com/RotorHazard/plugin-template) already includes an RHFest workflow and pre-commit hook. You can use those configurations directly.
+
+Create `.github/workflows/rhfest.yaml` in an existing plugin repository:
 
 ```yaml
 name: RHFest
 
 on:
   push:
-    branches:
-      - main
   pull_request:
-  schedule:
-    - cron: "0 0 * * *" # Every day at midnight
 
 jobs:
   validation:
-    name: Validation
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: ⤵️ Check out code from GitHub
+      - name: Check out the plugin
         uses: actions/checkout@v7.0.1
-
-      - name: 🚀 Run RHFest validation
+      - name: Validate the plugin
         uses: RotorHazard/rhfest-action@v4.0.0
 ```
 
-This configuration runs RHFest automatically on pushes to `main`, on pull requests, and once per day. The complete release tag keeps validation reproducible. Update it deliberately when a newer RHFest release is available, for example through Renovate.
+This checks pushes to any branch and pull requests. Open the **Actions** tab in GitHub to see the results and any file annotations. When submitting a plugin to the community database, make sure the published release passes too: the database checks the selected release, not just your development branch.
 
-The native Action supports GitHub-hosted Ubuntu runners and provisions Python through uv. Custom runners need Bash and must support uv and its provisioned Python runtime. The Action installs RHFest from the selected release and its lockfile in an isolated environment; it validates the checked-out plugin repository.
+The Action provides its own Python environment through uv. GitHub-hosted Ubuntu runners are supported; custom runners need Bash and must support uv and its provisioned Python runtime.
 
-### Selecting or ignoring rules
+Keep RHFest pinned to a full release tag or commit, and update it deliberately when a newer release is available. You can add a workflow badge to your README:
 
-RHFest groups its stable rule codes into repository structure (`STR`), manifest (`MAN`), and RotorHazard Python source (`RH`) families. Use Action inputs to adopt a family incrementally or suppress a deliberate exception:
-
-```yaml
-      - name: 🚀 Run selected RHFest validation
-        uses: RotorHazard/rhfest-action@v4.0.0
-        with:
-          select: "STR,MAN,RH002"
-          ignore: "MAN002"
+```markdown
+![RHFest](https://github.com/your-username/your-plugin/actions/workflows/rhfest.yaml/badge.svg)
 ```
 
-`ignore` is applied after `select` and therefore takes precedence. Unknown or partial rule codes are configuration errors. See the [RHFest rule catalog](https://github.com/RotorHazard/rhfest-action/blob/main/docs/rules.md) for the complete list and remediation guidance.
+## Check before committing or pushing
 
-## Pre-commit
-
-RHFest is also available as an official Python pre-commit hook. Install Python 3.12+ before running it. The example pins a complete release so every contributor runs the same RHFest version:
+To run RHFest automatically on your own machine, install [pre-commit](https://pre-commit.com/#install) and Python 3.15, then add this entry to `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
@@ -87,64 +80,85 @@ repos:
     rev: v4.0.0
     hooks:
       - id: rhfest
-        name: 🎉 Check RHFest
+        language_version: python3.15
         stages: [pre-commit, pre-push, manual]
 ```
 
-Pre-commit installs RHFest from the selected release in an isolated Python environment, resolving dependencies from that release's package metadata. Docker is no longer required. If pre-commit selects an older interpreter, add `language_version: python3.12` under the hook to select an installed supported Python version.
-
-Run the check from the plugin repository root:
+From the plugin repository root, install both Git hooks and run the first check:
 
 ```bash
+pre-commit install --hook-type pre-commit --hook-type pre-push
 pre-commit run rhfest --all-files
 ```
 
-Run `pre-commit autoupdate` periodically to update the configuration to the latest published RHFest tag while keeping the selected version explicit and reproducible. Keep any existing selector arguments and hook stages when updating.
+RHFest validates the whole plugin repository, including when you commit only a few files. Pre-commit installs RHFest in its own Python environment; Docker is not required. Run `pre-commit autoupdate` when you want to update the pinned hook release.
 
-## Run locally without Docker
+If your project uses [prek](https://prek.j178.dev/), the same configuration works with `prek` in place of `pre-commit` (or `uv run prek` for a project-managed installation).
 
-With [uv](https://docs.astral.sh/uv/) installed, run the pinned CLI release from the root of a plugin repository. uv provisions Python 3.12 and installs RHFest in an isolated environment:
+## Understand the results
+
+Each finding includes a stable rule code, a file location and guidance. For example, `MAN002` means the manifest's `domain` differs from its plugin folder name. If the folder is `custom_plugins/example/`, the manifest must declare `"domain": "example"`.
+
+| Result | What to do | Exit code |
+| --- | --- | --- |
+| No errors | Validation passed; review any warnings | `0` |
+| Validation errors | Fix the reported plugin files and rerun RHFest | `1` |
+| Invalid configuration | Fix the command or selector settings | `2` |
+
+`RH003`–`RH005` report compatibility advice using a bundled API catalog, so they work offline. `RH006` warns about sleep calls in LED effects. These warnings do not change your manifest's minimum API version or require dropping support for older RotorHazard releases.
+
+See the [rule reference](https://github.com/RotorHazard/rhfest-action/blob/main/docs/rules.md) for each check's meaning, suggested fixes and analysis limits.
+
+## Select or ignore checks
+
+All rules run by default. To report a subset, use exact rule codes or complete families: `STR` for repository structure, `MAN` for manifests and `RH` for Python/RHAPI checks. The following examples select structure, manifest and entry-point checks, then ignore the domain/folder check (`MAN002`). Only ignore a rule when you understand and accept the exception.
+
+For the CLI:
 
 ```bash
-uvx --python 3.12 rhfest@4.0.0
+uvx --python 3.15 rhfest@4.0.0 --select STR,MAN,RH002 --ignore MAN002
 ```
 
-Selection flags are also available in the CLI:
+For GitHub Actions, add inputs to the RHFest step:
 
-```bash
-uvx --python 3.12 rhfest@4.0.0 --select STR,MAN,RH002 --ignore MAN002
+```yaml
+      - name: Validate selected rules
+        uses: RotorHazard/rhfest-action@v4.0.0
+        with:
+          select: STR,MAN,RH002
+          ignore: MAN002
 ```
 
-Alternatively, install the same release with [pipx](https://pipx.pypa.io/), using an installed Python 3.12+ interpreter:
+For pre-commit or prek, add `args` under the existing hook:
 
-```bash
-pipx install --python python3.12 'rhfest==4.0.0'
-rhfest
+```yaml
+      - id: rhfest
+        language_version: python3.15
+        stages: [pre-commit, pre-push, manual]
+        args: [--select, 'STR,MAN,RH002', --ignore, MAN002]
 ```
 
-### Migrating from Docker or RHFest v3
+`ignore` takes precedence over `select`. Unknown or incomplete rule codes are configuration errors and fail the check.
 
-Starting with v4.0.0, new Docker images are no longer published. Historical images and v3 release refs remain available. Replace direct Docker image steps with `uses: RotorHazard/rhfest-action@v4.0.0`, local Docker hooks with the official Python hook above, and `docker run` commands with the pinned CLI. Run local validation from the same plugin repository root that was previously mounted at `/repo`.
+## Upgrade from v3 or Docker
 
-Install Python 3.12+ before upgrading a pre-commit hook. Preserve existing `select`/`ignore` inputs, CLI selector arguments and hook stages. The Action's `target` input, CLI `--target` argument and `RHFEST_TARGET`/`INPUT_TARGET` environment variables have been removed; delete them when upgrading. There is no replacement target setting or manifest field. See the [v4.0.0 release notes](https://github.com/RotorHazard/rhfest-action/releases/tag/v4.0.0) for the full migration details.
+RHFest v4 uses a native Action and Python hook. New Docker images are no longer published; historical images and v3 release refs remain available.
 
-Validation keeps the same failure behavior: errors exit with code `1`, invalid configuration exits with code `2`, and warnings alone exit with code `0`.
+| Previous setup | Change for v4 |
+| --- | --- |
+| Repository Action | Update the ref to `RotorHazard/rhfest-action@v4.0.0` |
+| Direct `uses: docker://ghcr.io/rotorhazard/rhfest-action:...` step | Replace it with `uses: RotorHazard/rhfest-action@v4.0.0` |
+| Official pre-commit hook | Install a supported Python interpreter, update `rev` to `v4.0.0` and select that interpreter with `language_version` |
+| Local hook running Docker | Replace it with the official Python hook above |
+| Local `docker run` command | Use the pinned CLI from the same plugin repository root previously mounted at `/repo` |
 
-## Results and reporting
+Keep your existing selectors and hook stages. Remove the Action's `target` input, CLI `--target` arguments and `RHFEST_TARGET` / `INPUT_TARGET` environment variables: v4 removes these settings with no replacement target option or manifest field. Errors still fail validation and warnings remain non-fatal.
 
-When the workflow completes, you can view the results in the Actions tab of your repository. A green checkmark means validation succeeded. If validation fails, the annotations and logs identify the rule code, affected file and source location, and provide guidance when an automatic fix is not possible.
+See the [v4.0.0 release notes](https://github.com/RotorHazard/rhfest-action/releases/tag/v4.0.0) for the full migration details.
 
-You can add a validation status badge to your README:
+## Further reading
 
-```markdown
-![RHFest](https://github.com/your-username/your-plugin/actions/workflows/rhfest.yaml/badge.svg)
-```
-
-This badge updates automatically to reflect the latest validation result.
-
-## Learn more
-
-- [RHFest GitHub repository](https://github.com/RotorHazard/rhfest-action)
+- [Plugin tutorial](../plugin/tutorial.md)
+- [Manifest reference](../plugin/index.md#manifestjson)
+- [RHFest repository and CLI installation options](https://github.com/RotorHazard/rhfest-action)
 - [RHFest on PyPI](https://pypi.org/project/rhfest/)
-- [Plugin tutorial](../plugin/tutorial.md) - Learn how to create a plugin
-- [Manifest reference](../plugin/index.md#manifestjson) - Details about the manifest.json file
