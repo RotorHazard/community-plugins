@@ -32,7 +32,8 @@
   "Results Analysis": [
     "alernkn247/RH-Progression-Chart",
     "izicubed/RotorHazard-Auto-Marshalling",
-    "jrwrodgers/event_plots"
+    "jrwrodgers/event_plots",
+    "wxyzsupermod/rh-gatecam"
   ],
   "OSD & VRx Control": [
     "i-am-grub/vrxc_elrs",
